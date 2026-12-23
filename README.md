@@ -9,17 +9,19 @@ This service lets Grok in a Tesla open one of two PalGate gates by its spoken na
 
 ## Status
 
-| Check                                                           | Status                                           |
-| --------------------------------------------------------------- | ------------------------------------------------ |
-| Implementation                                                  | Complete                                         |
-| Automated tests with the mock provider                          | Pass, see `pnpm verify`                          |
-| Local server with a real MCP client and OAuth login             | Pass                                             |
-| Mock deployment on Cloudflare with a real MCP client            | Pass                                             |
-| CPU time on the Free plan                                       | Near the limit, see [research](docs/research.md) |
-| Grok registration and voice test in the car with the mock       | Pending                                          |
-| PalGate linking and `pnpm palgate:verify` with the real account | Pending                                          |
-| Supervised physical test of the first gate                      | Pending                                          |
-| Supervised physical test of the second gate                     | Pending                                          |
+| Check                                                              | Status                                                           |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| Implementation                                                     | Complete                                                         |
+| Automated tests with the mock provider                             | Pass, see `pnpm verify`                                          |
+| Local server with a real MCP client and OAuth login                | Pass                                                             |
+| Mock deployment on Cloudflare with a real MCP client               | Pass                                                             |
+| CPU time on the Free plan                                          | Near the limit, see [research](docs/research.md)                 |
+| Grok registration                                                  | Pass                                                             |
+| Voice test: unclear name, negation, both gates, and use in the car | Pending                                                          |
+| PalGate linking and `pnpm palgate:verify` with the real account    | Pass                                                             |
+| Live deployment                                                    | Pass                                                             |
+| Supervised physical test of the first gate                         | Pass on 2026-12-23: one command, and the owner saw the gate open |
+| Supervised physical test of the second gate                        | Pending                                                          |
 
 ## How it works
 
