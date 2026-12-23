@@ -1,0 +1,26 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "gate-connector-mock",
+  "main": "src/index.mock.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // Invocation logs contain full URLs, and an OAuth URL contains private values.
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } },
+  "vars": {
+    "ALLOWED_REDIRECT_HOSTS": "grok.com,x.ai",
+    "ALLOWED_ORIGINS": "https://grok.com",
+  },
+  "secrets": {
+    "required": ["PUBLIC_URL", "OWNER_PASSPHRASE", "ADMIN_TOKEN", "GATE_REGISTRY"],
+  },
+  // Wrangler creates this namespace at the first deployment.
+  "kv_namespaces": [{ "binding": "OAUTH_KV" }],
+  "durable_objects": {
+    "bindings": [
+      { "name": "EXECUTION_GUARD", "class_name": "ExecutionGuard" },
+      { "name": "MOCK_CALL_LOG", "class_name": "MockCallLog" },
+    ],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ExecutionGuard", "MockCallLog"] }],
+}

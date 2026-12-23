@@ -1,0 +1,4 @@
+engineStrict: true
+onlyBuiltDependencies:
+  - esbuild
+  - workerd

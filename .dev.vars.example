@@ -1,0 +1,5 @@
+# Copy to .dev.vars for "pnpm dev". All values are local examples for the mock provider.
+PUBLIC_URL="http://localhost:8787"
+OWNER_PASSPHRASE="local-development-passphrase-only-0000"
+ADMIN_TOKEN="local-development-admin-token-only-0000"
+GATE_REGISTRY='[{"appName":"Example A","spokenName":"example gate a","aliases":[],"target":{"deviceId":"mock-a"},"enabled":true},{"appName":"Example B","spokenName":"example gate b","aliases":[],"target":{"deviceId":"mock-b"},"enabled":true}]'
