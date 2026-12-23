@@ -1,7 +1,7 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { type PalGateSession, sessionSchema } from "../../src/palgate-cloud.ts";
+import { type PalGateSession, sessionSchema } from "../../src/palgate-protocol.ts";
 import { type GateRegistry, parseRegistry } from "../../src/registry.ts";
 
 export type Mode = "mock" | "live";

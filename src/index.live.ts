@@ -1,6 +1,7 @@
 import { type BaseEnv, parseJson } from "./config.ts";
 import { createWorker } from "./index.ts";
-import { PalGateCloud, sessionSchema } from "./palgate-cloud.ts";
+import { PalGateCloud } from "./palgate-cloud.ts";
+import { sessionSchema } from "./palgate-protocol.ts";
 
 export { ExecutionGuard } from "./execution-guard.ts";
 

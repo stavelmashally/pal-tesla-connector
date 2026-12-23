@@ -188,14 +188,48 @@ describe("open_gate", () => {
     expect(calls).toEqual([]);
   });
 
+  it("sends no command when the guard can not be reached", async () => {
+    const calls: string[] = [];
+    const missing = {
+      EXECUTION_GUARD: {
+        getByName: () => {
+          throw new Error("down");
+        },
+      },
+    };
+    const unguarded = await connect(token, workerWith(missing, acceptingProvider(calls)));
+    expect((await openGate(unguarded, "הגינה")).status).toBe("guard_unavailable");
+    expect(calls).toEqual([]);
+  });
+
+  it.each([
+    ["accepted", "command_accepted", undefined, /not confirmed/],
+    ["rejected", "provider_rejected", true, /refused/],
+    ["authorization_expired", "authorization_expired", true, /link the account again/],
+    ["unknown", "outcome_unknown", true, /can be open/],
+  ] as const)("reports %s truthfully", async (kind, status, dispatched, text) => {
+    const reporting = await connect(token, workerWith({}, { open: async () => ({ kind }) }));
+    const result = await reporting.callTool({
+      name: "open_gate",
+      arguments: { gateName: "הגינה" },
+    });
+    const structured = result.structuredContent as { status: string; dispatched?: boolean };
+    expect(structured.status).toBe(status);
+    expect(structured.dispatched).toBe(dispatched);
+    const spoken = JSON.stringify(result.content);
+    expect(spoken).toMatch(text);
+    expect(spoken).not.toMatch(/No command was sent|is open/);
+  });
+
   it("writes no name and no identifier in the log", async () => {
     const log = vi.spyOn(console, "log");
     await openGate(client, "שער הגינה");
+    await openGate(client, "private words");
     const lines = log.mock.calls.flat().join("\n");
     log.mockRestore();
     expect(lines).toContain('"outcome":"command_accepted"');
     expect(lines).toContain('"gate":"gate-1"');
-    expect(lines).not.toMatch(/DEVICE1|הגינה/);
+    expect(lines).not.toMatch(/DEVICE1|הגינה|private words/);
   });
 });
 

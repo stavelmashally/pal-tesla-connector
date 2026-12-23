@@ -4,7 +4,7 @@ import { parseArgs } from "node:util";
 
 import qrcode from "qrcode-terminal";
 
-import type { PalGateSession } from "../src/palgate-cloud.ts";
+import type { PalGateSession } from "../src/palgate-protocol.ts";
 import {
   type GateBinding,
   isGenericReference,

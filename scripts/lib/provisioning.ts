@@ -36,25 +36,25 @@ export function discoverGates(payload: unknown): DiscoveredGate[] {
     .toSorted((a, b) => targetKey(a.target).localeCompare(targetKey(b.target)));
 }
 
-export interface Drift {
+export interface MappingProblem {
   readonly gate: GateBinding;
-  readonly problem: "missing" | "renamed" | "local_only";
+  readonly problem: "missing" | "renamed" | "local_only" | "not_confirmed";
 }
 
-/** Compares by target identity. The order and the names of discovered gates do not matter. */
-export function findDrift(
+/** Live operation is permitted only when this returns no problem. Compares by target identity. The order and the names of discovered gates do not matter. */
+export function findMappingProblems(
   bindings: readonly GateBinding[],
   discovered: readonly DiscoveredGate[],
-): Drift[] {
+): MappingProblem[] {
   const byTarget = new Map(discovered.map((gate) => [targetKey(gate.target), gate]));
-  return bindings.flatMap((gate): Drift[] => {
+  return bindings.flatMap((gate): MappingProblem[] => {
     const found = byTarget.get(targetKey(gate.target));
     if (!found) return [{ gate, problem: "missing" }];
     if (found.localOnly) return [{ gate, problem: "local_only" }];
     if (found.appName !== undefined && found.appName !== gate.appName) {
       return [{ gate, problem: "renamed" }];
     }
-    return [];
+    return gate.enabled ? [] : [{ gate, problem: "not_confirmed" }];
   });
 }
 

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { discoverGates, findDrift, toMockBindings } from "../scripts/lib/provisioning.ts";
+import { discoverGates, findMappingProblems, toMockBindings } from "../scripts/lib/provisioning.ts";
 import { parseRegistry } from "../src/registry.ts";
 import { gardenGate, streetGate } from "./settings.ts";
 
@@ -30,7 +30,7 @@ it("keeps both mappings when PalGate changes the order", () => {
     devices: [other, Object.fromEntries(Object.entries(twoOutputs).toReversed())],
   });
   expect(reversed).toEqual(forward);
-  expect(findDrift(bindings, forward.toReversed())).toEqual([]);
+  expect(findMappingProblems(bindings, forward.toReversed())).toEqual([]);
 });
 
 it.each([
@@ -40,7 +40,14 @@ it.each([
   ["local_only", { localOnly: true }],
 ])("reports a %s gate", (problem, change) => {
   const discovered = discoverGates({ devices: [{ ...twoOutputs, ...change }] });
-  expect(findDrift([gardenGate], discovered)).toEqual([{ gate: gardenGate, problem }]);
+  expect(findMappingProblems([gardenGate], discovered)).toEqual([{ gate: gardenGate, problem }]);
+});
+
+it("reports a gate that the owner did not confirm", () => {
+  const unconfirmed = { ...gardenGate, enabled: false };
+  expect(findMappingProblems([unconfirmed], discoverGates({ devices: [twoOutputs] }))).toEqual([
+    { gate: unconfirmed, problem: "not_confirmed" },
+  ]);
 });
 
 it("does not use a label with control characters", () => {

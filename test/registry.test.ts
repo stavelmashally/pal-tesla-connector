@@ -66,9 +66,17 @@ describe("unsafe configuration", () => {
   it("rejects an unsafe device identifier", () =>
     rejects({ target: { deviceId: "../users", outputId: "1" } }, {}));
   it("rejects one gate only", () => expect(() => parseRegistry([gardenGate])).toThrow());
-  it("does not put values in the error", () => {
-    expect(() => parseRegistry([{ ...gardenGate, enabled: "SECRET" }, streetGate])).not.toThrow(
-      /SECRET/,
-    );
+  it("rejects an unknown field in a gate or a target", () => {
+    rejects({ note: "x" }, {});
+    rejects({ target: { ...gardenGate.target, note: "x" } }, {});
+  });
+  it("rejects output 0", () => rejects({ target: { deviceId: "D", outputId: "0" } }, {}));
+  it("rejects three gates", () => {
+    const third = { ...gardenGate, spokenName: "third", aliases: [], target: { deviceId: "D3" } };
+    expect(() => parseRegistry([gardenGate, streetGate, third])).toThrow();
+  });
+  it("does not put private values in the error", () => {
+    const unsafe = { ...gardenGate, target: { DEVICE77: "1" } };
+    expect(() => parseRegistry([unsafe, streetGate])).toThrow(/^(?!.*DEVICE77)/);
   });
 });

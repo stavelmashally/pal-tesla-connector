@@ -5,7 +5,10 @@ import { join } from "node:path";
 
 /** Proves that the built mock has no path to PalGate and the live build has no mock. */
 const rules = {
-  mock: { config: "wrangler.mock.jsonc", forbidden: ["pal-es.com", "open-gate", "x-bt-token"] },
+  mock: {
+    config: "wrangler.mock.jsonc",
+    forbidden: ["pal-es.com", "open-gate", "x-bt-token", "cloudflare:sockets"],
+  },
   live: { config: "wrangler.live.jsonc", forbidden: ["MockCallLog", "mock-calls"] },
 };
 

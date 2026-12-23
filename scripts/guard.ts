@@ -22,7 +22,9 @@ const callsSchema = z.object({
 run(async () => {
   const [modeName, command = "status"] = process.argv.slice(2);
   const mode = parseMode(modeName);
-  const access = accessSchema.parse(readPrivate(`access.${mode}.json`));
+  const stored = readPrivate(`access.${mode}.json`);
+  if (stored === undefined) throw new Error(`No ${mode} deployment. Run pnpm deploy:${mode}`);
+  const access = accessSchema.parse(stored);
 
   const call = async (path: string, body?: unknown): Promise<unknown> => {
     const response = await fetch(`${access.publicUrl}/admin/${path}`, {

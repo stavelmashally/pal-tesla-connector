@@ -1,5 +1,5 @@
 import { evictDurableObject, reset, runInDurableObject } from "cloudflare:test";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { activateOnce } from "../src/execution-guard.ts";
 import type { GateProvider, ProviderOutcome } from "../src/palgate.ts";
@@ -38,9 +38,9 @@ describe("limits", () => {
   it("uses a 15 second cooldown for each gate", async () => {
     const provider = accepting();
     await activate(provider);
-    await advance(14_000);
+    await advance(14_800);
     expect((await activate(provider)).kind).toBe("cooldown");
-    await advance(1_000);
+    await advance(200);
     expect((await activate(provider)).kind).toBe("accepted");
     expect(provider.calls).toHaveLength(2);
   });
@@ -51,8 +51,9 @@ describe("limits", () => {
       expect((await activate(provider)).kind).toBe("accepted");
       await advance(16_000);
     }
+    await advance(11_800);
     expect((await activate(provider)).kind).toBe("rate_limited");
-    await advance(12_000);
+    await advance(200);
     expect((await activate(provider)).kind).toBe("accepted");
     expect(provider.calls).toHaveLength(4);
   });
@@ -79,7 +80,60 @@ describe("limits", () => {
   });
 });
 
+describe("one command only", () => {
+  it.each(["rejected", "authorization_expired"] as const)(
+    "does not send again after %s, and needs no review",
+    async (kind) => {
+      const provider = fakeProvider(async () => ({ kind }));
+      expect((await activate(provider)).kind).toBe(kind);
+      expect(provider.calls).toHaveLength(1);
+      expect(await guard().ledger()).toMatchObject([{ state: "rejected" }]);
+    },
+  );
+
+  it("sends nothing when the reservation reply is late", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const provider = accepting();
+      const slow = {
+        reserve: async () => {
+          vi.advanceTimersByTime(5_000);
+          return { kind: "reserved" as const };
+        },
+        settle: async () => {},
+      } as unknown as ReturnType<typeof guard>;
+      const result = await activateOnce(slow, provider, garden, crypto.randomUUID());
+      expect(result.kind).toBe("guard_unavailable");
+      expect(provider.calls).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe("unknown results", () => {
+  it("lists an uncertain command before newer commands and reviews only that one", async () => {
+    await activate(hanging(), garden, 20);
+    await advance(60_000);
+    await activate(hanging(), street, 20);
+    await runInDurableObject(guard(), (_, state) => {
+      for (let i = 0; i < 100; i += 1) {
+        state.storage.sql.exec(
+          "INSERT INTO dispatches VALUES (?, 'OTHER:1', ?, 'accepted')",
+          `newer-${i}`,
+          Date.now(),
+        );
+      }
+    });
+    const [second, first] = await guard().ledger();
+    expect([first?.targetKey, second?.targetKey]).toEqual(["DEVICE1:1", "DEVICE1:2"]);
+    await guard().markReviewed(first?.requestId ?? "");
+    expect((await guard().ledger())[0]).toMatchObject({
+      requestId: second?.requestId,
+      state: "uncertain",
+    });
+  });
+
   it("blocks the gate after a timeout, a restart and a long time", async () => {
     const provider = hanging();
     expect((await activate(provider, garden, 20)).kind).toBe("unknown");

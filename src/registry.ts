@@ -165,8 +165,8 @@ const registrySchema = z.array(bindingSchema).length(2, "the registry must hold 
 export function parseRegistry(value: unknown): GateRegistry {
   const parsed = registrySchema.safeParse(value);
   if (!parsed.success) {
-    // Paths and messages only. Zod issues can otherwise carry private input values.
-    const issues = parsed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`);
+    // A Zod message can quote a private value, so the error has only the place and the code.
+    const issues = parsed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.code}`);
     throw new Error(`Invalid registry: ${issues.join("; ")}`);
   }
   return new GateRegistry(parsed.data);

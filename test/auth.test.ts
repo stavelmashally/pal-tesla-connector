@@ -69,6 +69,27 @@ describe("MCP access", () => {
     expect((await mockWorker(openRequest({ authorization }))).status).toBe(200);
   });
 
+  it("rejects a token that was made for a different server", async () => {
+    const authorization = `Bearer ${await login()}`;
+    const other = workerWith({ PUBLIC_URL: "https://other.example" }, provider);
+    const response = await other(openRequest({ authorization }, "https://other.example"));
+    expect(response.status).toBe(401);
+  });
+
+  it("accepts a browser origin from the allow list", async () => {
+    const authorization = `Bearer ${await login()}`;
+    const response = await mockWorker(openRequest({ authorization, origin: "https://grok.com" }));
+    expect(response.status).toBe(200);
+  });
+
+  it.each([
+    ["HTTP", { PUBLIC_URL: "http://gates.example" }],
+    ["a short passphrase", { OWNER_PASSPHRASE: "short" }],
+    ["one secret for two uses", { ADMIN_TOKEN: testSettings.OWNER_PASSPHRASE }],
+  ])("does not operate with %s", async (_, settings) => {
+    expect((await workerWith(settings, provider)(openRequest({}))).status).toBe(503);
+  });
+
   it.each(["PUBLIC_URL", "OWNER_PASSPHRASE", "ADMIN_TOKEN", "GATE_REGISTRY"] as const)(
     "does not operate without %s",
     async (name) => {
@@ -115,9 +136,14 @@ describe("owner login", () => {
     expect(response.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
   });
 
-  it.each(["https://evil.example/cb", "https://grok.com.evil.example/cb", "http://grok.com/cb"])(
-    "refuses to register %s",
-    async (redirect) => expect((await register(redirect)).status).toBe(400),
+  it.each([
+    ["https://evil.example/cb"],
+    ["https://grok.com.evil.example/cb"],
+    ["http://grok.com/cb"],
+    ["https://user@grok.com/cb"],
+    ["https://grok.com/cb", "https://evil.example/cb"],
+  ])("refuses to register %s", async (...redirects) =>
+    expect((await register(...redirects)).status).toBe(400),
   );
 });
 

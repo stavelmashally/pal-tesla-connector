@@ -34,14 +34,14 @@ export function workerWith(
   };
 }
 
-export async function register(redirect = redirectUri): Promise<Response> {
+export async function register(...redirects: string[]): Promise<Response> {
   return mockWorker(
     new Request(`${origin}/oauth/register`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         client_name: "Grok",
-        redirect_uris: [redirect],
+        redirect_uris: redirects.length > 0 ? redirects : [redirectUri],
         token_endpoint_auth_method: "none",
         grant_types: ["authorization_code", "refresh_token"],
         response_types: ["code"],

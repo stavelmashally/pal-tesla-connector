@@ -96,7 +96,9 @@ export class ExecutionGuard extends DurableObject {
   ledger(): LedgerEntry[] {
     this.#expireReservations(Date.now());
     return this.#sql
-      .exec<DispatchRow>("SELECT * FROM dispatches ORDER BY reserved_at DESC LIMIT 100")
+      .exec<DispatchRow>(
+        "SELECT * FROM dispatches ORDER BY state = 'uncertain' DESC, reserved_at DESC LIMIT 100",
+      )
       .toArray()
       .map((row) => ({
         requestId: row.request_id,
@@ -164,6 +166,7 @@ export async function activateOnce(
   requestId: string,
   timeoutMs = PROVIDER_TIMEOUT_MS,
 ): Promise<Activation> {
+  const startedAt = Date.now();
   let reservation: Reservation;
   try {
     reservation = await guard.reserve(requestId, targetKey(target));
@@ -171,6 +174,8 @@ export async function activateOnce(
     return { kind: "guard_unavailable" };
   }
   if (reservation.kind !== "reserved") return reservation;
+  // A late reply can arrive after the reservation expired and the other gate started.
+  if (Date.now() - startedAt >= PROVIDER_TIMEOUT_MS) return { kind: "guard_unavailable" };
 
   const outcome = await dispatch(provider, target, timeoutMs);
   try {
