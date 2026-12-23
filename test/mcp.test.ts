@@ -203,7 +203,7 @@ describe("open_gate", () => {
   });
 
   it.each([
-    ["accepted", "command_accepted", undefined, /not confirmed/],
+    ["accepted", "command_accepted", undefined, /The request to open שער הגינה was accepted\./],
     ["rejected", "provider_rejected", true, /refused/],
     ["authorization_expired", "authorization_expired", true, /link the account again/],
     ["unknown", "outcome_unknown", true, /can be open/],

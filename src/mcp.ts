@@ -45,7 +45,7 @@ const OpenGateOutput = z.object({
 
 type OpenGateResult = z.infer<typeof OpenGateOutput>;
 
-const OPEN_GATE_INSTRUCTION = `Activate exactly one gate only on an explicit request to open it now. Pass the actual name phrase the driver used, without the command verb. For example, "פתח את שער הגינה" gives "שער הגינה". If the name is missing, unclear or refers to both gates, list the choices and ask which one. Never choose a default, infer a name from prior use, retry, or issue a second activation. For negation, information requests and future instructions, do not activate. A bare name is sufficient only as the answer to your question about which gate to open. Report the selected name and the actual result in the driver's language. command_accepted means that the request was accepted. It does not mean that the gate moved.`;
+const OPEN_GATE_INSTRUCTION = `Activate exactly one gate only on an explicit request to open it now. Pass the actual name phrase the driver used, without the command verb. For example, "פתח את שער הגינה" gives "שער הגינה". If the name is missing, unclear or refers to both gates, list the choices and ask which one. Never choose a default, infer a name from prior use, retry, or issue a second activation. For negation, information requests and future instructions, do not activate. A bare name is sufficient only as the answer to your question about which gate to open. Report the selected name and the actual result in the driver's language. After command_accepted, say only that the request to open that gate was accepted, for example "הבקשה לפתיחת שער הגינה התקבלה". Do not add a warning, and do not say that the gate opened.`;
 
 const LIST_GATES_INSTRUCTION =
   "List the gates that can be opened, with their accepted names. Use this tool when the driver asks what is available or when you must ask which gate to open. This tool opens nothing and does not know if a gate is open or closed.";
@@ -208,7 +208,7 @@ function describe(result: OpenGateResult): string {
   const choices = (result.choices ?? []).join(", ");
   switch (result.status) {
     case "command_accepted":
-      return `The request to open ${gate} was accepted. Movement of the gate is not confirmed.`;
+      return `The request to open ${gate} was accepted.`;
     case "clarification_required":
       return `No command was sent. Ask which gate to open: ${choices}`;
     case "unknown_gate":
