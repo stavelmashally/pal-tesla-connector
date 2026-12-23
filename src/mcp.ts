@@ -1,9 +1,9 @@
-import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
+import { createMcpHandler, InMemoryTransport, McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 
 import { type Activation, activateOnce, type GuardStub } from "./execution-guard.ts";
 import type { GateProvider } from "./palgate.ts";
-import type { GateRegistry } from "./registry.ts";
+import { GateRegistry } from "./registry.ts";
 
 const OpenGateInput = z
   .object({
@@ -233,3 +233,29 @@ function describe(result: OpenGateResult): string {
       return `The result for ${gate} is unknown. The gate can be open. Tell the driver to look at ${gate} before a new request. Do not retry.`;
   }
 }
+
+/**
+ * Lists the tools one time while the Worker starts. The MCP library builds its schemas at first
+ * use, and this moves that work from the first request (10 ms limit on the Free plan) to startup
+ * (1 s limit). The empty registry and the closed guard make a command impossible.
+ */
+async function warmUp(): Promise<void> {
+  const closed = (): never => {
+    throw new Error("The Worker is starting");
+  };
+  const server = buildServer({
+    registry: new GateRegistry([]),
+    guard: closed,
+    provider: { open: closed },
+  });
+  const [client, transport] = InMemoryTransport.createLinkedPair();
+  await server.connect(transport);
+  const listed = new Promise<void>((resolve) => {
+    client.onmessage = () => resolve();
+  });
+  await client.start();
+  await client.send({ jsonrpc: "2.0", id: 1, method: "tools/list" });
+  await listed;
+}
+
+await warmUp();

@@ -9,16 +9,17 @@ This service lets Grok in a Tesla open one of two PalGate gates by its spoken na
 
 ## Status
 
-| Check                                                           | Status                  |
-| --------------------------------------------------------------- | ----------------------- |
-| Implementation                                                  | Complete                |
-| Automated tests with the mock provider                          | Pass, see `pnpm verify` |
-| Local server with a real MCP client and OAuth login             | Pass                    |
-| Mock deployment on Cloudflare, CPU time, cost                   | Pending                 |
-| Grok registration and voice test in the car with the mock       | Pending                 |
-| PalGate linking and `pnpm palgate:verify` with the real account | Pending                 |
-| Supervised physical test of the first gate                      | Pending                 |
-| Supervised physical test of the second gate                     | Pending                 |
+| Check                                                           | Status                                           |
+| --------------------------------------------------------------- | ------------------------------------------------ |
+| Implementation                                                  | Complete                                         |
+| Automated tests with the mock provider                          | Pass, see `pnpm verify`                          |
+| Local server with a real MCP client and OAuth login             | Pass                                             |
+| Mock deployment on Cloudflare with a real MCP client            | Pass                                             |
+| CPU time on the Free plan                                       | Near the limit, see [research](docs/research.md) |
+| Grok registration and voice test in the car with the mock       | Pending                                          |
+| PalGate linking and `pnpm palgate:verify` with the real account | Pending                                          |
+| Supervised physical test of the first gate                      | Pending                                          |
+| Supervised physical test of the second gate                     | Pending                                          |
 
 ## How it works
 
@@ -136,7 +137,7 @@ Run `pnpm wrangler rollback --config wrangler.live.jsonc`. The guard record stay
 
 ## Cost
 
-The design uses only services with a Cloudflare Free plan. Examine the CPU time in the Workers metrics after the mock deployment, because the Free plan permits 10 ms for each request. See [docs/research.md](docs/research.md) for the limits and the sources.
+The design uses only services with a Cloudflare Free plan. The first request in a new instance is near the Free limit of 10 ms CPU. Look for `exceededCpu` in the Workers metrics. See [docs/research.md](docs/research.md) for the measurements and the sources.
 
 ## Commands
 

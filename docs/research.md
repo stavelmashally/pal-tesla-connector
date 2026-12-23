@@ -38,14 +38,27 @@ ha-palgate is Apache-2.0. Homebridge PalGate is MIT, but its token file declares
 
 ## Cloudflare
 
-| Limit on the Free plan | Value                                                                       | Use here                                                                                                                                              |
-| ---------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Worker requests        | 100,000 each day                                                            | Some for each spoken request                                                                                                                          |
-| CPU time               | 10 ms for each request                                                      | Not measured on Cloudflare. A local tool call had a full round trip of 3.2 ms (median of 200) and 5.5 ms (99th percentile). This includes the client. |
-| Durable Objects        | SQLite storage only. 100,000 requests each day, 100,000 row writes each day | Two calls and approximately two row writes for each activation                                                                                        |
-| Workers KV             | Used by the OAuth library for clients and grants                            | Writes only at registration, login and token refresh                                                                                                  |
+| Limit on the Free plan | Value                                                                       | Use here                                                       |
+| ---------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Worker requests        | 100,000 each day                                                            | Some for each spoken request                                   |
+| CPU time               | 10 ms for each request                                                      | Measured on the mock deployment, see below                     |
+| Durable Objects        | SQLite storage only. 100,000 requests each day, 100,000 row writes each day | Two calls and approximately two row writes for each activation |
+| Workers KV             | Used by the OAuth library for clients and grants                            | Writes only at registration, login and token refresh           |
 
-Sources: [Workers limits](https://developers.cloudflare.com/workers/platform/limits/), [Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/), [remote MCP guide](https://developers.cloudflare.com/agents/model-context-protocol/guides/remote-mcp-server/). No paid service is necessary by design. The $0 cost is not confirmed until the CPU time of the mock deployment is known.
+Sources: [Workers limits](https://developers.cloudflare.com/workers/platform/limits/), [Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/), [remote MCP guide](https://developers.cloudflare.com/agents/model-context-protocol/guides/remote-mcp-server/). No paid service is necessary by design. See the CPU result below for the one risk.
+
+### CPU time on the mock deployment
+
+Measured on 2026-12-23 with `wrangler tail` on `POST /mcp`. Gate requests are rare, so most of them start a new Worker instance, and the first request in an instance is the important one.
+
+| Build                               | First request in a new instance | Later requests |
+| ----------------------------------- | ------------------------------- | -------------- |
+| Without startup warm-up, 14 samples | 7 to 25 ms, usually about 21 ms | 1 to 6 ms      |
+| With startup warm-up, 5 samples     | 6 to 15 ms, median 9 ms         | 1 to 10 ms     |
+
+Cloudflare did not stop a request in these tests, also above 10 ms. It does not promise this. If it stops a request before the reservation, no command goes out. If it stops a request after the reservation, that gate stays blocked until the owner reviews it. If `exceededCpu` appears in the Workers metrics, a paid plan or a smaller MCP library is necessary.
+
+In the first seconds after the first deployment, the simulated call log failed and the connector reported `outcome_unknown`. The guard blocked both gates correctly. The failure did not occur again in later deployments. Its cause is not known. Only the mock has this log.
 
 ## Decisions
 
