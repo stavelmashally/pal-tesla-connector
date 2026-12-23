@@ -234,15 +234,16 @@ function describe(result: OpenGateResult): string {
   }
 }
 
+function closed(): never {
+  throw new Error("The Worker is starting");
+}
+
 /**
  * Lists the tools one time while the Worker starts. The MCP library builds its schemas at first
  * use, and this moves that work from the first request (10 ms limit on the Free plan) to startup
  * (1 s limit). The empty registry and the closed guard make a command impossible.
  */
 async function warmUp(): Promise<void> {
-  const closed = (): never => {
-    throw new Error("The Worker is starting");
-  };
   const server = buildServer({
     registry: new GateRegistry([]),
     guard: closed,
@@ -251,6 +252,7 @@ async function warmUp(): Promise<void> {
   const [client, transport] = InMemoryTransport.createLinkedPair();
   await server.connect(transport);
   const listed = new Promise<void>((resolve) => {
+    // oxlint-disable-next-line unicorn/prefer-add-event-listener -- an MCP transport is no EventTarget
     client.onmessage = () => resolve();
   });
   await client.start();
