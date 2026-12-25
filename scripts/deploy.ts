@@ -67,7 +67,7 @@ run(async () => {
     liveSecrets = { PALGATE_SESSION: JSON.stringify(live.session) };
   }
   if (!registry) {
-    throw new Error("No .private/registry.mock.json. Run pnpm palgate:link, or see the README.");
+    throw new Error("No .private/registry.mock.json. Run pnpm palgate:link, or see docs/guide.md.");
   }
 
   const access = loadAccess(mode, values.url);

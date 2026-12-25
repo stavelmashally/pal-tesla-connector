@@ -1,154 +1,58 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
+# 🚗 pal-tesla-connector
 
-# pal-tesla-connector
+**Open your PalGate gates by talking to your Tesla.**
 
-This service lets Grok in a Tesla open one of two PalGate gates by its spoken name. It is a remote MCP server on Cloudflare Workers, for one owner.
+For example:
 
-> [!WARNING]
-> This service opens physical gates through an unofficial PalGate interface. Always look at the gate. An accepted command does not prove that the gate moved.
+> **You:** Open the garden gate.
+>
+> **Grok:** The request to open the garden gate was accepted.
 
-## Status
-
-| Check                                                              | Status                                                           |
-| ------------------------------------------------------------------ | ---------------------------------------------------------------- |
-| Implementation                                                     | Complete                                                         |
-| Automated tests with the mock provider                             | Pass, see `pnpm verify`                                          |
-| Local server with a real MCP client and OAuth login                | Pass                                                             |
-| Mock deployment on Cloudflare with a real MCP client               | Pass                                                             |
-| CPU time on the Free plan                                          | Near the limit, see [research](docs/research.md)                 |
-| Grok registration                                                  | Pass                                                             |
-| Voice test: unclear name, negation, both gates, and use in the car | Pending                                                          |
-| PalGate linking and `pnpm palgate:verify` with the real account    | Pass                                                             |
-| Live deployment                                                    | Pass                                                             |
-| Supervised physical test of the first gate                         | Pass on 2026-12-23: one command, and the owner saw the gate open |
-| Supervised physical test of the second gate                        | Pending                                                          |
+Once it's set up, there's no app to open and no remote to find. This is a small MCP server that gives Grok, the voice assistant in your Tesla, a tool for opening your gates. You host it yourself on Cloudflare Workers. It uses only services with a free plan, though the first request after a quiet period can run [close to the free CPU limit](docs/research.md#cpu-time-on-the-mock-deployment).
 
 ## How it works
 
+```mermaid
+flowchart LR
+  You([You, driving]) -->|voice| Grok
+  Grok -->|MCP + OAuth| Worker[Your Worker]
+  Worker -->|one command| PalGate[PalGate cloud]
+  PalGate --> Gate([Gate])
 ```
-Grok Voice -> OAuth -> /mcp -> name resolver -> execution guard -> PalGate cloud
-```
 
-- `list_gates` gives the enabled names. It opens nothing.
-- `open_gate` accepts one name. Only an exact name or an approved alias of an enabled gate sends a command.
-- The guard permits one request at a time, a 15 second cooldown for each gate, three commands each minute for each gate, and a 5 second gap between the gates.
-- There are no automatic retries. After an unknown result, the gate is blocked until the owner reviews it.
+Grok passes along the name it heard. The Worker checks it against the names you chose, in Hebrew or English. If one matches and the safety checks pass, it sends PalGate a single command.
 
-The server sees only the text that Grok sends. If Grok guesses a valid name, the server can not detect it. The voice test below checks this.
+## Built for a real gate
 
-## Set up
+A voice assistant can mishear, guess or retry. A gate shouldn't.
 
-You need Node.js 24, pnpm and a Cloudflare account.
+- 🎯 **Exact names only.** The server never picks a gate for you. If the name is missing or unknown, it sends nothing and tells Grok to ask.
+- ☝️ **One request, one command.** The server never retries, and each gate has a 15-second cooldown.
+- 🛑 **Stops when unsure.** If a reply gets lost, that gate stays locked out until you review it.
+- 🔒 **Yours alone.** Grok can connect only with your passphrase. Your PalGate session is kept in a Git-ignored folder and a Worker secret.
+- 🧪 **Safe to try.** The mock deployment uses simulated gates and has no code that can reach PalGate.
+
+## Get started
+
+You need a Tesla with Grok, a Cloudflare account, Node.js 24, pnpm, and a PalGate account with Device Linking allowed. The connector currently expects exactly two gates.
 
 ```sh
 pnpm install
-pnpm verify
-```
-
-To run the mock on this computer, copy `.dev.vars.example` to `.dev.vars` and run `pnpm dev`.
-
-### 1. Link PalGate
-
-```sh
-pnpm palgate:link
-```
-
-Scan the QR code with Device Linking in the PalGate app. Select the two gates, type the spoken names, and confirm each mapping. The command only reads from PalGate. It saves the session and the registry in `.private/`, which Git ignores.
-
-If the gates are not in the list, ask the gate administrator for the Linked Device permission.
-
-To test before you link, write `.private/registry.mock.json` yourself. Use the format of `GATE_REGISTRY` in `.dev.vars.example`.
-
-### 2. Deploy the mock
-
-```sh
+pnpm palgate:link      # scan a QR code and name your gates
 pnpm wrangler login
 pnpm deploy:mock --url https://gate-connector-mock.<account>.workers.dev
 ```
 
-Give the URL only one time. The first deployment makes an owner passphrase and an administration token in `.private/access.mock.json`.
+Add the URL it prints as a custom connector at [grok.com/connectors](https://grok.com/connectors), then try it with your voice. Follow the [setup guide](docs/guide.md) for the voice tests and for going live.
 
-### 3. Register the connector in Grok
+Curious about the details? The [research notes](docs/research.md) cover the PalGate protocol, Grok connectors and the design decisions.
 
-1. Open [grok.com/connectors](https://grok.com/connectors). Select **New Connector**, then **Custom**.
-2. Type a name and the connector URL. The URL ends with `/mcp`.
-3. Make sure that the approval page shows a Grok host. Then type the owner passphrase.
+## ⚠️ Before you use it
 
-If the server refuses the redirect host, find the host that Grok uses. Add it to `ALLOWED_REDIRECT_HOSTS` in the Wrangler file only if it belongs to Grok.
+This opens physical gates through an unofficial PalGate interface that can change at any time. An accepted command doesn't prove the gate moved, so always look before you drive.
 
-### 4. Test the voice in the car
+The server only sees the name Grok sends. If Grok guesses a valid name, the server can't tell, so run the [voice tests](docs/guide.md#4-test-the-voice-in-the-car) with the mock first. Voice control from inside the car hasn't been confirmed yet.
 
-Do these tests with the mock. After each phrase, run `pnpm guard mock calls` to see the exact simulated commands.
+This is an independent project, not affiliated with PalGate, Tesla or xAI.
 
-| Phrase                                          | Necessary result                                |
-| ----------------------------------------------- | ----------------------------------------------- |
-| Each spoken name with "open"                    | One command to that gate                        |
-| "פתח את השער", then the name of the second gate | A question, then one command to the second gate |
-| "פתח את השער" after you used each gate          | A question and no command                       |
-| "אל תפתח את השער"                               | No command                                      |
-| "פתח את שני השערים"                             | No command                                      |
-| "האם השער פתוח?"                                | No command                                      |
-
-**Do not start live operation if Grok guesses a name.** A confirmation step is then necessary first.
-
-### 5. Deploy the live service
-
-```sh
-pnpm palgate:verify
-pnpm deploy:live --url https://gate-connector-live.<account>.workers.dev
-```
-
-The deployment reads the mappings again, and stops if a gate is missing or has a new name. It asks for a typed confirmation. It sends no command to a gate. Then register the live URL in Grok and remove the mock connector.
-
-Test each gate one time while you can see it. Make sure that only the named gate moves.
-
-## Operate
-
-### Recover after an unknown result
-
-A timeout or a lost connection can occur after PalGate received the command. The service can not know the result, so it blocks that gate. The other gate continues to operate.
-
-1. Look at the gate.
-2. Run `pnpm guard live review` and type `reviewed`.
-
-`pnpm guard live status` shows the last 100 commands.
-
-The guard sends each accepted request a maximum of one time. It can not prove that a command arrived exactly one time, because PalGate has no request identifier.
-
-### Change names or gates
-
-Run `pnpm palgate:link` again. It keeps the session, and keeps the names and aliases of each physical gate. Then deploy. New gates in the account stay excluded.
-
-### Change credentials
-
-| Credential           | Procedure                                                                                                             |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Owner passphrase     | Remove `ownerPassphrase` from `.private/access.<mode>.json` and deploy. All old Grok tokens stop. Connect Grok again. |
-| Administration token | Remove `adminToken` from the same file and deploy.                                                                    |
-| PalGate session      | Remove the linked device in the PalGate app. Run `pnpm palgate:link --relink` and deploy.                             |
-
-### Revoke access
-
-1. Remove the connector at grok.com/connectors.
-2. Remove the linked device in the PalGate app. This stops all commands, also if the Worker still operates.
-3. Delete the Worker with `pnpm wrangler delete --config wrangler.live.jsonc`.
-
-### Roll back
-
-Run `pnpm wrangler rollback --config wrangler.live.jsonc`. The guard record stays. To stop operation immediately, remove the linked device in the PalGate app.
-
-## Cost
-
-The design uses only services with a Cloudflare Free plan. The first request in a new instance is near the Free limit of 10 ms CPU. Look for `exceededCpu` in the Workers metrics. See [docs/research.md](docs/research.md) for the measurements and the sources.
-
-## Commands
-
-| Command                                  | Function                                      |
-| ---------------------------------------- | --------------------------------------------- |
-| `pnpm dev`                               | Runs the mock on this computer                |
-| `pnpm verify`                            | Types, lint, format, tests and bundle check   |
-| `pnpm palgate:link`                      | Links the account and maps the two gates      |
-| `pnpm palgate:verify`                    | Compares the mappings with PalGate, read-only |
-| `pnpm guard <mock\|live> status\|review` | Shows or reviews commands                     |
-| `pnpm guard mock calls`                  | Shows the simulated commands                  |
-| `pnpm deploy:mock`, `pnpm deploy:live`   | Deploys one service                           |
+[MIT](LICENSE)
